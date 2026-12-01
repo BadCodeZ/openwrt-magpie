@@ -4,7 +4,7 @@ set -e
 
 URL="https://gh-proxy.com/https://github.com/yetone/magpie/releases/download/v0.1.5254/magpie-cli-linux-arm64"
 SHA="925c79b8dacc28291717a426d6b3f8899c89a9979fb153e1e572c5c3ade111bf"
-DST=/mnt/mu300-disk/magpie
+DST=/mnt/magpie
 
 mkdir -p "$DST"
 if [ ! -f "$DST/magpie" ]; then

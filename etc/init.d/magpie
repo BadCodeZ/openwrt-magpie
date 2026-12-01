@@ -21,10 +21,10 @@ start_service() {
 	config_get port main port 3430
 	config_get_bool lan main listen_lan 1
 	config_get key main web_key ''
-	config_get data_dir main data_dir '/mnt/mu300-disk/magpie/home'
+	config_get data_dir main data_dir '/mnt/magpie/home'
 	config_get_bool gwonly main gateway_only 1
 	config_get bin main bin "$PROG"
-	config_get bun main bun_path "/mnt/mu300-disk/magpie/bun/magpie-bun"
+	config_get bun main bun_path "/mnt/magpie/bun/magpie-bun"
 
 	[ -x "$bin" ] || {
 		logger -t magpie "binary missing: $bin"

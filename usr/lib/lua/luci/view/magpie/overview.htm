@@ -1,4 +1,8 @@
 <%+header%>
+<%
+local uci = require "luci.model.uci".cursor()
+local data_dir = uci:get("magpie", "main", "data_dir") or "/mnt/magpie/home"
+%>
 
 <h2 name="content">Magpie AI 网关</h2>
 <div class="cbi-map-descr">
@@ -85,7 +89,7 @@
 		<button class="mp-btn" onclick="mpCtl('start')">启动</button>
 	</div>
 	<div class="mp-note">
-		数据目录 <code>/mnt/mu300-disk/magpie/home</code>（供应商配置、插件缓存、登录态都在这，重启不丢）。
+		数据目录 <code><%=data_dir%></code>（供应商配置、插件缓存、登录态都在这，重启不丢）。
 		服务由 <code>/etc/init.d/magpie</code> 托管，配置在 <code>/etc/config/magpie</code>。
 	</div>
 </div>

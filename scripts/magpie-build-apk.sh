@@ -1,16 +1,37 @@
 #!/bin/sh
 # 在 OpenWrt 设备上把已安装的 magpie 重新打成 apk 包
-# 依赖：/mnt/mu300-disk/tools/apk.static（apk-tools 3.x，含 mkpkg；Alpine static 版）
+# 依赖：apk-tools 3.x static（含 mkpkg，Alpine 静态版）
 # 用法：magpie-build-apk.sh [输出目录]
-#   默认输出到 /mnt/mu300-disk/magpie/apk
+#   默认输出到 data_dir 同级的 apk/ 目录
+#   可用环境变量 APK_STATIC 指定 apk.static 路径
 
 set -e
 
-OUT="${1:-/mnt/mu300-disk/magpie/apk}"
-STATIC=/mnt/mu300-disk/tools/apk.static
-
-[ -x "$STATIC" ] || { echo "缺少 $STATIC（apk-tools 3.x static，含 mkpkg）"; exit 1; }
 [ -x /usr/bin/magpie ] || { echo "未安装 magpie"; exit 1; }
+
+# 找 apk.static：环境变量 > 常见位置 > /mnt/*/tools/
+STATIC="${APK_STATIC:-}"
+if [ -z "$STATIC" ]; then
+	for c in /mnt/magpie/tools/apk.static /usr/bin/apk.static /mnt/*/tools/apk.static "$(dirname "$0")/apk.static"; do
+	if [ -x "$c" ]; then STATIC="$c"; break; fi
+done
+fi
+[ -x "$STATIC" ] || {
+	echo "缺少 apk-tools 静态版（含 mkpkg）。下载方法："
+	echo "  curl -L -o /tmp/apts.apk https://dl-cdn.alpinelinux.org/alpine/edge/main/\$(uname -m | sed 's/aarch64/aarch64/;s/x86_64/x86_64/')/apk-tools-static-3.0.11-r0.apk"
+	echo "  apk add --allow-untrusted --force-non-repository --root /tmp/apts --initdb /tmp/apts.apk"
+	echo "  cp /tmp/apts/sbin/apk.static /mnt/magpie/tools/apk.static"
+	exit 1
+}
+
+# 默认输出位置：data_dir 的上级目录 + /apk
+if [ -z "$1" ]; then
+	DATA=$(uci -q get magpie.main.data_dir 2>/dev/null || true)
+	[ -n "$DATA" ] || DATA=/mnt/magpie/home
+	OUT="$(dirname "$DATA")/apk"
+else
+	OUT="$1"
+fi
 
 ARCH=$(cat /etc/apk/arch 2>/dev/null || echo aarch64_generic)
 VER=$(/usr/bin/magpie --version 2>/dev/null | awk '{print $2}')
@@ -30,9 +51,13 @@ cp /etc/init.d/magpie         /tmp/mkpkg-core/etc/init.d/magpie
 chmod 755 /tmp/mkpkg-core/usr/bin/magpie /tmp/mkpkg-core/etc/init.d/magpie
 [ -f /tmp/mkpkg-core/usr/bin/get-bun-musl.sh ] && chmod 755 /tmp/mkpkg-core/usr/bin/get-bun-musl.sh
 
-# 配置模板：清空本机密钥，避免把访问密钥打进包
+# 配置模板：清空本机密钥，并把设备专属路径归一到通用默认值，
+# 避免把访问密钥和本机挂载点打进分发包
 if [ -f /etc/config/magpie ]; then
-	sed "s/^\\([[:space:]]*option web_key\\).*/\\1 ''/" /etc/config/magpie > /tmp/mkpkg-core/etc/config/magpie
+	sed -e "s/^\([[:space:]]*option web_key\).*/\1 ''/" \
+	    -e "s|^\([[:space:]]*option data_dir\).*|\1 '/mnt/magpie/home'|" \
+	    -e "s|^\([[:space:]]*option bun_path\).*|\1 '/mnt/magpie/bun/magpie-bun'|" \
+	    /etc/config/magpie > /tmp/mkpkg-core/etc/config/magpie
 	chmod 644 /tmp/mkpkg-core/etc/config/magpie
 fi
 

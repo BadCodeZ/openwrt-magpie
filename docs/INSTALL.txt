@@ -3,8 +3,8 @@ Magpie 插件 apk 安装说明
 
 产物
 ----
-magpie-0.1.5311-r0.apk               39,042,125 B   核心：二进制 + init + 配置模板 + get-bun-musl.sh
-luci-app-magpie-0.1.5311-r0.apk           5,647 B   LuCI 界面：状态/密钥/端口/启停
+magpie-0.1.5312-r0.apk               39,042,125 B   核心：二进制 + init + 配置模板 + get-bun-musl.sh
+luci-app-magpie-0.1.5312-r0.apk           5,647 B   LuCI 界面：状态/密钥/端口/启停
 magpie-build-apk.sh                      重新打包脚本（放到设备 /usr/bin/）
 
 SHA-256 见同目录 SHA256SUMS.txt。
@@ -25,7 +25,7 @@ SHA-256 见同目录 SHA256SUMS.txt。
 2) 安装：
 
    apk add --allow-untrusted --force-non-repository \
-     /tmp/magpie-0.1.5311-r0.apk /tmp/luci-app-magpie-0.1.5311-r0.apk
+     /tmp/magpie-0.1.5312-r0.apk /tmp/luci-app-magpie-0.1.5312-r0.apk
 
    说明：
    - 包未做 OpenWrt 官方签名，必须带 --allow-untrusted
@@ -47,7 +47,7 @@ SHA-256 见同目录 SHA256SUMS.txt。
 首次使用要做的两件事
 --------------------
 1) 数据目录
-   默认 data_dir=/mnt/mu300-disk/magpie/home。
+   默认 data_dir=/mnt/magpie/home。
    如果目标设备没有这个分区，先改：
 
      uci set magpie.main.data_dir='/mnt/你的磁盘/magpie/home'
@@ -59,7 +59,7 @@ SHA-256 见同目录 SHA256SUMS.txt。
    "the build doesn't match this system's C library"。装一次 musl 版即可：
 
      sh /usr/bin/get-bun-musl.sh
-     # 默认下载到 /mnt/mu300-disk/magpie/bun/magpie-bun
+     # 默认下载到 /mnt/magpie/bun/magpie-bun
      # 路径不同时：sh /usr/bin/get-bun-musl.sh 1.4.2 /你的/目录
 
    然后确认配置指向它：
@@ -92,7 +92,7 @@ SHA-256 见同目录 SHA256SUMS.txt。
 不要搬：gateway.json、caller-keys.json、install-id、cli-identity.json、
         settings.json 里的 lan/lanKey、任何带 runtime/ 的插件缓存。
 
-设备上的配置目录：/mnt/mu300-disk/magpie/home/.config/magpie
+设备上的配置目录：/mnt/magpie/home/.config/magpie
 
 
 卸载
@@ -112,13 +112,13 @@ SHA-256 见同目录 SHA256SUMS.txt。
   curl -L -o /tmp/apts.apk \
     https://dl-cdn.alpinelinux.org/alpine/edge/main/<arch>/apk-tools-static-3.0.11-r0.apk
   apk add --allow-untrusted --force-non-repository --root /tmp/apts --initdb /tmp/apts.apk
-  cp /tmp/apts/sbin/apk.static /mnt/mu300-disk/tools/apk.static
-  chmod 755 /mnt/mu300-disk/tools/apk.static
+  cp /tmp/apts/sbin/apk.static /mnt/magpie/tools/apk.static
+  chmod 755 /mnt/magpie/tools/apk.static
 
 然后跑打包脚本（它会读当前安装的 magpie 版本与文件）：
 
   sh /usr/bin/magpie-build-apk.sh
-  # 输出到 /mnt/mu300-disk/magpie/apk/magpie-<版本>/
+  # 输出到 /mnt/magpie/apk/magpie-<版本>/
 
 打包脚本会清空配置模板里的 web_key，不会把本机密钥打进去。
 

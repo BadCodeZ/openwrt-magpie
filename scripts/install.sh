@@ -1,9 +1,9 @@
 #!/bin/sh
 # Magpie OpenWrt 插件安装/升级
-# 前提：二进制已放在 /mnt/mu300-disk/magpie/magpie
+# 前提：二进制已放在 /mnt/magpie/magpie
 set -e
 
-BIN_SRC=/mnt/mu300-disk/magpie/magpie
+BIN_SRC=/mnt/magpie/magpie
 BIN_DST=/usr/bin/magpie
 
 if [ ! -f "$BIN_SRC" ] && [ ! -f "$BIN_DST" ]; then
@@ -17,7 +17,7 @@ if [ ! -f "$BIN_DST" ]; then
 fi
 chmod 755 "$BIN_DST"
 
-mkdir -p /mnt/mu300-disk/magpie/home
+mkdir -p /mnt/magpie/home
 
 /etc/init.d/magpie enable >/dev/null 2>&1 || true
 /etc/init.d/magpie restart
