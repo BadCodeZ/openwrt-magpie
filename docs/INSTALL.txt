@@ -1,0 +1,131 @@
+Magpie 插件 apk 安装说明
+========================
+
+产物
+----
+magpie-0.1.5311-r0.apk               39,042,125 B   核心：二进制 + init + 配置模板 + get-bun-musl.sh
+luci-app-magpie-0.1.5311-r0.apk           5,647 B   LuCI 界面：状态/密钥/端口/启停
+magpie-build-apk.sh                      重新打包脚本（放到设备 /usr/bin/）
+
+SHA-256 见同目录 SHA256SUMS.txt。
+
+
+适用范围
+--------
+- OpenWrt 25.12 及以后（apk-tools 3.x，ADB 包格式）
+- 架构 aarch64_generic（这类设备基本是 arm64 路由器/随身 WiFi）
+- 其它架构（x86_64 等）不能直接装，需在目标设备上用 magpie-build-apk.sh 重打
+- 老的 opkg/ipk 系统不适用
+
+
+安装
+----
+1) 把两个 apk 传到设备（scp / 局域网 HTTP / U 盘均可），例如放到 /tmp/
+
+2) 安装：
+
+   apk add --allow-untrusted --force-non-repository \
+     /tmp/magpie-0.1.5311-r0.apk /tmp/luci-app-magpie-0.1.5311-r0.apk
+
+   说明：
+   - 包未做 OpenWrt 官方签名，必须带 --allow-untrusted
+   - 包不在软件源里，必须带 --force-non-repository
+
+3) 开机自启并启动：
+
+   /etc/init.d/magpie enable
+   /etc/init.d/magpie start
+
+4) 打开管理页：
+
+   uci get magpie.main.web_key        # 取访问密钥（首次启动自动生成并写回）
+   浏览器访问 http://<设备IP>:3430/?k=<密钥>
+
+   菜单入口：服务 → Magpie
+
+
+首次使用要做的两件事
+--------------------
+1) 数据目录
+   默认 data_dir=/mnt/mu300-disk/magpie/home。
+   如果目标设备没有这个分区，先改：
+
+     uci set magpie.main.data_dir='/mnt/你的磁盘/magpie/home'
+     uci commit magpie
+     /etc/init.d/magpie restart
+
+2) 插件运行时（Bun）
+   OpenWrt 是 musl，magpie 自动下载的 Bun 是 glibc 版，装插件会报
+   "the build doesn't match this system's C library"。装一次 musl 版即可：
+
+     sh /usr/bin/get-bun-musl.sh
+     # 默认下载到 /mnt/mu300-disk/magpie/bun/magpie-bun
+     # 路径不同时：sh /usr/bin/get-bun-musl.sh 1.4.2 /你的/目录
+
+   然后确认配置指向它：
+
+     uci set magpie.main.bun_path='/你的/目录/magpie-bun'
+     uci commit magpie
+     /etc/init.d/magpie restart
+
+   验证：/你的/目录/magpie-bun --version  应输出 1.4.2
+
+   不装插件的话，这一步可以跳过，核心网关功能不依赖 Bun。
+
+
+端口
+----
+3430  Web 管理页（带 ?k= 密钥，登录后 cookie 有效期较长）
+3425  OpenAI 兼容网关（网关模式；局域网共享需在 Gateway 页建访问密钥）
+
+
+迁移已有配置
+------------
+只搬三样，其余都是设备相关不要带：
+
+  ~/.config/magpie/ 下的
+    providers.json      供应商（含密钥）
+    plugins.json        插件清单
+    plugins/            插件包本体
+    plugin-auth.json    插件登录态（明文，可直接用）
+
+不要搬：gateway.json、caller-keys.json、install-id、cli-identity.json、
+        settings.json 里的 lan/lanKey、任何带 runtime/ 的插件缓存。
+
+设备上的配置目录：/mnt/mu300-disk/magpie/home/.config/magpie
+
+
+卸载
+----
+  /etc/init.d/magpie stop
+  /etc/init.d/magpie disable
+  apk del luci-app-magpie magpie
+
+注意：apk 只会删包内的文件，用户数据（data_dir 下的 providers/plugins/会话）
+不会被清，需要自己删。
+
+
+重新打包（升级 magpie 或换架构）
+--------------------------------
+设备上装一次 apk-tools 静态版（含 mkpkg）：
+
+  curl -L -o /tmp/apts.apk \
+    https://dl-cdn.alpinelinux.org/alpine/edge/main/<arch>/apk-tools-static-3.0.11-r0.apk
+  apk add --allow-untrusted --force-non-repository --root /tmp/apts --initdb /tmp/apts.apk
+  cp /tmp/apts/sbin/apk.static /mnt/mu300-disk/tools/apk.static
+  chmod 755 /mnt/mu300-disk/tools/apk.static
+
+然后跑打包脚本（它会读当前安装的 magpie 版本与文件）：
+
+  sh /usr/bin/magpie-build-apk.sh
+  # 输出到 /mnt/mu300-disk/magpie/apk/magpie-<版本>/
+
+打包脚本会清空配置模板里的 web_key，不会把本机密钥打进去。
+
+
+已知限制
+--------
+- 包只含 CLI 构建（无 GUI），Web 管理页由 magpie 自带
+- luci-app-magpie 依赖 magpie 与 luci-base，装时两个包一起给
+- 配置文件在升级时按 apk 规则保护：目标机已有的 /etc/config/magpie 会保留，
+  新模板另存为 magpie.apk-new，需要自己比对合并

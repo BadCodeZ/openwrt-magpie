@@ -1,0 +1,11 @@
+config magpie 'main'
+	option enabled '1'
+	option port '3430'
+	option listen_lan '1'
+	option gateway_only '1'
+	option web_key ''
+	option data_dir '/mnt/mu300-disk/magpie/home'
+	option bin '/usr/bin/magpie'
+	# 插件用的 Bun 运行时。OpenWrt 是 musl，magpie 自动下载的是 glibc 版跑不起来，
+	# 需指向 musl 版 bun（用 get-bun-musl.sh 下载）
+	option bun_path '/mnt/mu300-disk/magpie/bun/magpie-bun'

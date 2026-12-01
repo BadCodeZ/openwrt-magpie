@@ -1,0 +1,233 @@
+<%+header%>
+
+<h2 name="content">Magpie AI 网关</h2>
+<div class="cbi-map-descr">
+	把上游 <b>yetone/magpie</b>（MIT）以无界面服务运行在本机：浏览器打开管理页配置模型供应商，
+	局域网内的 Claude Code / Codex / Gemini CLI 等客户端通过网关统一取模型。
+</div>
+
+<style>
+.mp-cards { display: flex; flex-wrap: wrap; gap: 12px; }
+.mp-card { flex: 1 1 150px; padding: 12px 14px; border-radius: 12px; background: rgba(127,127,127,.10); }
+.mp-card .k { font-size: 12px; opacity: .7; }
+.mp-card .v { font-size: 18px; font-weight: 600; margin-top: 4px; }
+.mp-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+.mp-on { background: rgba(34,197,94,.18); color: #16a34a; }
+.mp-off { background: rgba(148,163,184,.22); color: #64748b; }
+.mp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.mp-row label { min-width: 96px; font-size: 13px; opacity: .8; }
+.mp-row input[type=text], .mp-row input[type=number] { padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; width: 200px; }
+.mp-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: rgba(127,127,127,.10); color: inherit; cursor: pointer; font-size: 13px; }
+.mp-btn:hover { background: rgba(127,127,127,.20); }
+.mp-btn.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+.mp-btn.danger { color: #dc2626; border-color: rgba(220,38,38,.4); }
+.mp-link { word-break: break-all; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,.10); }
+.mp-note { font-size: 12px; opacity: .65; margin-top: 6px; line-height: 1.6; }
+.mp-msg { font-size: 13px; margin-left: 6px; }
+</style>
+
+<div class="cbi-section">
+	<div class="mp-cards" id="mp-cards">
+		<div class="mp-card"><div class="k">加载中</div><div class="v">—</div></div>
+	</div>
+	<div class="mp-note" id="mp-msg"></div>
+</div>
+
+<div class="cbi-section">
+	<h3>访问地址</h3>
+	<div class="mp-row"><label>局域网</label><div class="mp-link" id="mp-url-lan" style="flex:1">—</div>
+		<button class="mp-btn" onclick="mpCopy('mp-url-lan')">复制</button></div>
+	<div class="mp-row"><label>本机</label><div class="mp-link" id="mp-url-local" style="flex:1">—</div></div>
+	<div class="mp-note">链接里带访问密钥，拿到链接的人可以修改配置、查看已填的模型 Key，请勿外传。</div>
+</div>
+
+<div class="cbi-section">
+	<h3>访问密钥</h3>
+	<div class="mp-row">
+		<label>当前密钥</label>
+		<input type="password" id="mp-key" readonly style="flex:1;min-width:220px;font-family:ui-monospace,Consolas,monospace">
+		<button class="mp-btn" onclick="mpCopyKey()">复制</button>
+		<button class="mp-btn" onclick="mpShowKey()">显示/隐藏</button>
+	</div>
+	<div class="mp-row">
+		<label>设为新密钥</label>
+		<input type="text" id="mp-newkey" placeholder="16 位以上，可用字母数字和 - . _ ~" autocomplete="off">
+		<button class="mp-btn primary" onclick="mpSetKey()">保存并重启</button>
+		<button class="mp-btn" onclick="mpGenKey()">随机生成</button>
+	</div>
+	<div class="mp-note" id="mp-key-msg">
+		密钥用于打开管理页（<code>?k=</code> 参数）。修改后旧链接立即失效，需要用新链接访问。
+	</div>
+</div>
+
+<div class="cbi-section">
+	<h3>设置</h3>
+	<div class="mp-row"><label>管理端口</label><input type="number" id="mp-port" min="1024" max="65535" step="1"></div>
+	<div class="mp-row"><label>局域网访问</label>
+		<select id="mp-lan" style="padding:5px 8px;border-radius:6px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit">
+			<option value="1">允许</option><option value="0">仅本机</option>
+		</select></div>
+	<div class="mp-row"><label>运行模式</label>
+		<select id="mp-gw" style="padding:5px 8px;border-radius:6px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit">
+			<option value="1">仅网关（无 Agents/会话页）</option><option value="0">完整界面</option>
+		</select></div>
+	<div class="mp-row">
+		<button class="mp-btn primary" onclick="mpSave()">保存并重启</button>
+		<span class="mp-msg" id="mp-save-msg"></span>
+	</div>
+</div>
+
+<div class="cbi-section">
+	<h3>操作</h3>
+	<div class="mp-row">
+		<button class="mp-btn" onclick="mpCtl('restart')">重启服务</button>
+		<button class="mp-btn" onclick="mpCtl('stop')">停止</button>
+		<button class="mp-btn" onclick="mpCtl('start')">启动</button>
+	</div>
+	<div class="mp-note">
+		数据目录 <code>/mnt/mu300-disk/magpie/home</code>（供应商配置、插件缓存、登录态都在这，重启不丢）。
+		服务由 <code>/etc/init.d/magpie</code> 托管，配置在 <code>/etc/config/magpie</code>。
+	</div>
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+(function () {
+	var base = '<%=url("admin/services/magpie/api/")%>';
+
+	function el(id) { return document.getElementById(id); }
+	function esc(s) {
+		return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+		});
+	}
+	function fmtKb(kb) {
+		kb = +kb || 0;
+		if (!kb) return '—';
+		if (kb < 1024) return kb + ' KB';
+		return (kb / 1024).toFixed(1) + ' MB';
+	}
+	function msg(t, ok) {
+		var m = el('mp-msg');
+		if (m) m.innerHTML = '<span style="color:' + (ok ? '#16a34a' : '#dc2626') + '">' + esc(t) + '</span>';
+	}
+	function post(name, data) {
+		return fetch(base + name, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body: new URLSearchParams(data || {}).toString()
+		}).then(function (r) { return r.json(); });
+	}
+
+	function render(d) {
+		if (!d || d.code !== 2000) return;
+		var cards = [
+			['状态', d.running ? '<span class="mp-badge mp-on">运行中</span>' : '<span class="mp-badge mp-off">已停止</span>'],
+			['进程', d.pid || '—'],
+			['内存', fmtKb(d.rss_kb)],
+			['端口', d.port || '—']
+		];
+		el('mp-cards').innerHTML = cards.map(function (c) {
+			return '<div class="mp-card"><div class="k">' + esc(c[0]) + '</div><div class="v">' + c[1] + '</div></div>';
+		}).join('');
+		el('mp-url-lan').textContent = d.url_lan || '—';
+		el('mp-url-local').textContent = d.url_local || '—';
+		if (document.activeElement !== el('mp-port')) el('mp-port').value = d.port;
+		if (el('mp-key') && document.activeElement !== el('mp-key')) el('mp-key').value = d.key || '';
+		el('mp-lan').value = (d.lan === '1') ? '1' : '0';
+		el('mp-gw').value = (d.gateway_only === '1') ? '1' : '0';
+	}
+
+	function load() {
+		fetch(base + 'status', { credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(render)
+			.catch(function () {});
+	}
+
+	window.mpCopy = function (id) {
+		var t = el(id) ? el(id).textContent : '';
+		if (navigator.clipboard && t) {
+			navigator.clipboard.writeText(t).then(function () { msg('已复制', true); });
+		}
+	};
+	window.mpCopyKey = function () {
+		var k = el('mp-key') ? el('mp-key').value : '';
+		if (navigator.clipboard && k) {
+			navigator.clipboard.writeText(k).then(function () { keyMsg('密钥已复制', true); });
+		}
+	};
+	window.mpShowKey = function () {
+		var i = el('mp-key');
+		if (!i) return;
+		i.type = (i.type === 'password') ? 'text' : 'password';
+	};
+	function keyMsg(t, ok) {
+		var m = el('mp-key-msg');
+		if (m) m.innerHTML = '<span style="color:' + (ok ? '#16a34a' : '#dc2626') + '">' + esc(t) + '</span>';
+	}
+	window.mpSetKey = function () {
+		var k = (el('mp-newkey').value || '').trim();
+		if (k.length < 16) { keyMsg('密钥至少 16 位', false); return; }
+		post('setkey', { key: k }).then(function (d) {
+			if (d && d.code === 2000) {
+				keyMsg('已保存，正在重启…', true);
+				el('mp-newkey').value = '';
+				post('control', { action: 'restart' }).then(function () {
+					window.setTimeout(function () { load(); keyMsg('新密钥已生效，请用新链接访问', true); }, 3500);
+				});
+			} else {
+				keyMsg((d && d.msg) || '保存失败', false);
+			}
+		}).catch(function () { keyMsg('请求失败', false); });
+	};
+	window.mpGenKey = function () {
+		var chars = 'ABCDEFGHIJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+		var out = '';
+		var buf = new Uint8Array(24);
+		(window.crypto || window.msCrypto).getRandomValues(buf);
+		for (var i = 0; i < 24; i++) out += chars[buf[i] % chars.length];
+		el('mp-newkey').value = out;
+		keyMsg('已生成，点「保存并重启」生效', true);
+	};
+	window.mpCtl = function (action) {
+		post('control', { action: action }).then(function (d) {
+			msg(d && d.code === 2000 ? ('已执行 ' + action) : '操作失败', d && d.code === 2000);
+			window.setTimeout(load, 2500);
+		}).catch(function () { msg('请求失败', false); });
+	};
+	window.mpSave = function () {
+		var port = el('mp-port').value;
+		var lan = el('mp-lan').value;
+		var gw = el('mp-gw').value;
+		post('save', { port: port, lan: lan, gateway_only: gw }).then(function (d) {
+			if (d && d.code === 2000) {
+				el('mp-save-msg').innerHTML = '<span style="color:#16a34a">已保存，正在重启…</span>';
+				post('control', { action: 'restart' }).then(function () {
+					window.setTimeout(function () { load(); el('mp-save-msg').textContent = ''; }, 3000);
+				});
+			} else {
+				el('mp-save-msg').innerHTML = '<span style="color:#dc2626">' + esc(d && d.msg || '保存失败') + '</span>';
+			}
+		}).catch(function () { el('mp-save-msg').textContent = '请求失败'; });
+	};
+	window.mpRegen = function () {
+		if (!window.confirm('重新生成后，旧链接立即失效，需要用新链接访问。继续？')) return;
+		post('regen', {}).then(function (d) {
+			if (d && d.code === 2000) {
+				post('control', { action: 'restart' }).then(function () {
+					msg('已生成新密钥并重启', true);
+					window.setTimeout(load, 3000);
+				});
+			}
+		}).catch(function () {});
+	};
+
+	load();
+	window.setInterval(load, 15000);
+})();
+//]]>
+</script>
+
+<%+footer%>

@@ -1,0 +1,62 @@
+#!/bin/sh /etc/rc.common
+# Magpie AI 网关（OpenWrt 服务封装）
+# 上游：https://github.com/yetone/magpie  (MIT)
+# 无 GUI 模式：magpie web，浏览器访问管理页，网关端口另开。
+
+START=95
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/bin/magpie
+
+gen_key() {
+	tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 16
+}
+
+start_service() {
+	config_load magpie
+	config_get_bool enabled main enabled 1
+	[ "$enabled" = "1" ] || return 0
+
+	config_get port main port 3430
+	config_get_bool lan main listen_lan 1
+	config_get key main web_key ''
+	config_get data_dir main data_dir '/mnt/mu300-disk/magpie/home'
+	config_get_bool gwonly main gateway_only 1
+	config_get bin main bin "$PROG"
+	config_get bun main bun_path "/mnt/mu300-disk/magpie/bun/magpie-bun"
+
+	[ -x "$bin" ] || {
+		logger -t magpie "binary missing: $bin"
+		return 1
+	}
+	mkdir -p "$data_dir"
+
+	# 密钥为空则生成一次并写回 UCI，保证重启后访问链接不变
+	if [ -z "$key" ]; then
+		key=$(gen_key)
+		uci set magpie.main.web_key="$key"
+		uci commit magpie
+	fi
+
+	set -- web --addr "0.0.0.0:$port" --no-open
+	[ "$lan" = "1" ] && set -- "$@" --lan
+	[ "$gwonly" = "1" ] && set -- "$@" --gateway
+
+	# 用 musl 版 bun 跑插件：本机是 musl，magpie 自带的 bun-linux-aarch64 是 glibc，
+	# 会报 "the build doesn't match this system's C library"
+	bun_env=""
+	[ -x "$bun" ] && bun_env="MAGPIE_BUN=$bun"
+
+	procd_open_instance
+	procd_set_param command "$bin" "$@"
+	procd_set_param env "HOME=$data_dir" "XDG_DATA_HOME=$data_dir/.local/share" "MAGPIE_WEB_KEY=$key" $bun_env
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger magpie
+}
